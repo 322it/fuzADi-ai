@@ -1,0 +1,48 @@
+
+name: Unpack Xiaozhi Project
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "XiaozhiAI_0_3_0_Android_Project.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unpack Android project
+        run: |
+          mkdir -p extracted
+          unzip -o XiaozhiAI_0_3_0_Android_Project.zip -d extracted
+
+          PROJECT_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "找不到 Android 项目的 settings.gradle.kts"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          rsync -a --exclude='.git' "$PROJECT_DIR/" ./
+
+          rm -rf extracted
+          rm -f XiaozhiAI_0_3_0_Android_Project.zip
+
+      - name: Commit unpacked project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack Xiaozhi Android project" || exit 0
+          git push
